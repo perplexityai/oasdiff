@@ -52,3 +52,30 @@ func TestResponseWriteOnlyPropertyEnumValueAdded(t *testing.T) {
 		OperationId: "createOneGroup",
 	}, errs)
 }
+
+// adding an enum value that a sibling anyOf branch already accepted
+func TestResponsePropertyEnumValueAddedOpenUnion(t *testing.T) {
+	s1, err := open("../data/checker/response_property_enum_open_union_base.yaml")
+	require.NoError(t, err)
+	s2, err := open("../data/checker/response_property_enum_open_union_revision.yaml")
+	require.NoError(t, err)
+
+	d, osm, err := diff.GetWithOperationsSourcesMap(diff.NewConfig(), s1, s2)
+	require.NoError(t, err)
+	errs := checker.CheckBackwardCompatibilityUntilLevel(singleCheckConfig(checker.ResponsePropertyEnumValueAddedCheck), d, osm, checker.INFO)
+
+	properties := make([]any, 0, len(errs))
+	for _, change := range errs {
+		apiChange, ok := change.(checker.ApiChange)
+		require.True(t, ok)
+		properties = append(properties, apiChange.Args[1])
+	}
+	// open, openInline and both twice properties are not reported: a string
+	// sibling already accepted `c` wherever the enum is.
+	require.ElementsMatch(t, []any{
+		"integerSibling/anyOf[#/components/schemas/IntegerSibling]",
+		"patternSibling/anyOf[#/components/schemas/PatternSibling]",
+		"oneOfSibling/oneOf[#/components/schemas/OneOfSibling]",
+		"shared1Open/anyOf[#/components/schemas/Shared]",
+	}, properties)
+}

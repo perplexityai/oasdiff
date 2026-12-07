@@ -17,6 +17,14 @@ func ResponsePropertyEnumValueAddedCheck(diffReport *diff.Diff, operationsSource
 	result := make(Changes, 0)
 
 	walkModifiedResponseSchemas(diffReport, operationsSources, config, func(info mediaTypeInfo) {
+		var references *schemawalk.References
+		referencesOnce := func() schemawalk.References {
+			if references == nil {
+				r := schemawalk.NewReferences(info.schemaDiff)
+				references = &r
+			}
+			return *references
+		}
 		info.walkProperties(func(p propertyInfo) {
 			id := ResponsePropertyEnumValueAddedId
 			comment := commentId(ResponsePropertyEnumValueAddedId)
@@ -28,6 +36,9 @@ func ResponsePropertyEnumValueAddedCheck(diffReport *diff.Diff, operationsSource
 			}
 
 			for _, enumVal := range addedEnumValues(p.propertyDiff) {
+				if p.openUnionAccepted(enumVal, referencesOnce) {
+					continue
+				}
 				baseSource, revisionSource := location.SchemaAddedItemSources(operationsSources, info.operationItem, p.propertyDiff, "enum", fmt.Sprintf("%v", enumVal))
 				result = append(result, p.newChange(
 					id,
