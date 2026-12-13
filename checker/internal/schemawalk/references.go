@@ -283,3 +283,25 @@ func (r References) addObjects(schemaDiff *diff.SchemaDiff, visiting map[*diff.S
 		}
 	}
 }
+
+// Enclosing returns schemaDiff and every schema that applies it in place
+// (through allOf, anyOf, oneOf, if/then/else or dependentSchemas, to any
+// depth), one per way the walk can reach schemaDiff.
+func (r References) Enclosing(schemaDiff *diff.SchemaDiff) []*diff.SchemaDiff {
+	var enclosing []*diff.SchemaDiff
+	r.addEnclosing(schemaDiff, map[*diff.SchemaDiff]bool{}, &enclosing)
+	return enclosing
+}
+
+func (r References) addEnclosing(schemaDiff *diff.SchemaDiff, visiting map[*diff.SchemaDiff]bool, enclosing *[]*diff.SchemaDiff) {
+	if schemaDiff == nil || visiting[schemaDiff] {
+		return
+	}
+	visiting[schemaDiff] = true
+	*enclosing = append(*enclosing, schemaDiff)
+	for _, arrival := range r.arrivals[schemaDiff] {
+		if arrival.inPlace && arrival.Parent != nil {
+			r.addEnclosing(arrival.Parent, visiting, enclosing)
+		}
+	}
+}

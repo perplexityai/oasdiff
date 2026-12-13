@@ -152,3 +152,18 @@ func TestReferences_Parents(t *testing.T) {
 	require.Equal(t, []*diff.SchemaDiff{root, root}, references.Parents(shared))
 	require.Equal(t, []*diff.SchemaDiff{nil}, references.Parents(root))
 }
+
+// Enclosing follows in-place applicators (allOf, oneOf, anyOf, if/then/else)
+// across every reference to a schema, and stops at properties or not.
+func TestReferences_Enclosing(t *testing.T) {
+	nested := &diff.SchemaDiff{}
+	branch := properties(map[string]*diff.SchemaDiff{"nested": nested})
+	oneOfWrapper := &diff.SchemaDiff{OneOfDiff: &diff.SubschemasDiff{Modified: diff.ModifiedSubschemas{{Diff: branch}}}}
+	allOfWrapper := allOf(oneOfWrapper)
+	negated := &diff.SchemaDiff{NotDiff: branch}
+	root := properties(map[string]*diff.SchemaDiff{"a": allOfWrapper, "b": negated})
+	references := schemawalk.NewReferences(root)
+
+	require.Equal(t, []*diff.SchemaDiff{branch, oneOfWrapper, allOfWrapper}, references.Enclosing(branch))
+	require.Equal(t, []*diff.SchemaDiff{nested}, references.Enclosing(nested))
+}
